@@ -54,7 +54,7 @@ V0.0 使用 Electron + React + TypeScript。下文把[产品规则 R1–R5](proj
 ## 宿主防护与离线交付
 
 - **进程隔离**　关闭 Node 集成，开启上下文隔离与沙箱。非持久会话的 `opsdesk://app/` 协议只提供入口 HTML、JS 和 CSS。限制 CSP 和页面剪贴板权限，拒绝外部请求、导航、新窗口、下载与额外权限。每条 IPC 核对发送窗口、主框架、入口 URL 和参数数量，核心再校验数据和状态。参照 [Electron 安全指南](https://www.electronjs.org/docs/latest/tutorial/security)。
-- **交付**　[打包脚本](../scripts/windows.mjs)使用锁定的 Windows x64 运行时，复用缓存前校验 SHA-256。应用归档仅包含构建产物、入口清单和许可声明。V0.0 为未签名便携原型，无自动更新、独立导入或回滚机制。摘要用于核对文件一致性，现场准入和发布者验证仍需独立完成。参照 [Windows 签名验证](https://learn.microsoft.com/en-us/windows/win32/seccrypto/using-signtool-to-verify-a-file-signature)。
+- **交付**　[Windows 打包脚本](../scripts/windows.mjs)与 [macOS 打包脚本](../scripts/macos.mjs)分别使用锁定的 Windows x64 和 darwin-arm64 运行时，复用缓存前都校验 SHA-256。应用归档仅包含构建产物、入口清单和许可声明。V0.0 为未签名（Windows）或仅 ad-hoc 签名、未公证（macOS 本机试用）的便携原型，无自动更新、独立导入或回滚机制。摘要用于核对文件一致性，现场准入和发布者验证仍需独立完成。参照 [Windows 签名验证](https://learn.microsoft.com/en-us/windows/win32/seccrypto/using-signtool-to-verify-a-file-signature)。
 - **剩余边界**　Windows 可能保存或同步[剪贴板历史](https://support.microsoft.com/en-us/windows/apps/using-the-clipboard)。现场策略未确认前只用合成参数，粘贴受限时保留阅读方式。
 
 ## 后续内容更新方案

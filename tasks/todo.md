@@ -26,7 +26,7 @@
 
 ### 本次验证与交付
 
-2026-12-18，`main` 基于 OD-01 所列提交继续在本地开发。新增文件未提交，不能用该提交还原原型。交接源码需包含锁文件、源码、脚本、测试和文档。下列摘要对应本次本地交付件。运行方式见 [README](../README.md)，边界见[技术架构](../docs/architecture.md)。
+2026-12-18，`main` 基于 OD-01 所列提交继续在本地开发，完成后按用户要求分四批提交为 `3aacca5`（核心与手册）、`12d9919`（桌面原型与打包）、`d164eb0`（设计检查例外）和 `a9df85a`（架构与验收文档），并已推送至 `origin/main`。下列摘要对应这些提交的源码和本地交付件；交接需取得含锁文件、源码、脚本、测试与文档的同一提交。运行方式见 [README](../README.md)，边界见[技术架构](../docs/architecture.md)。
 
 | 检查 | 证据和结果 |
 | --- | --- |
@@ -43,6 +43,8 @@
 ```sh
 OPSDESK_APP="$PWD/release/OpsDesk-win32-x64/resources/app.asar" node --test tests/desktop.e2e.mjs
 ```
+
+2026-12-19 在提交 `a9df85a` 上复验，未改功能代码。`npm test` 10/10、`npm run test:e2e` 与上述归档回放均通过；重建 `dist/` 的七个应用文件与归档内字节一致（入口清单只差打包器追加的换行），归档仍对应当前源码。界面截图与 1586 × 992 参考图逐项一致。
 
 **复盘**　原先没有等待 Electron 的异步写入完成，可能提前报成功。已改为等待写入结果，补充核心及界面失败用例。复制完成只说明文本已交给剪贴板，终端执行和结论仍由人核实。
 
@@ -82,3 +84,14 @@ OPSDESK_APP="$PWD/release/OpsDesk-win32-x64/resources/app.asar" node --test test
 - 每秒采集可归属的整组进程，分别汇总私有工作集与私有提交量，报告空闲中位数、操作峰值、系统可用内存、分页和切窗卡顿。包括渲染与 GPU 进程。对照时只计本应用的 WebView2 进程，无法归属时标为不可比。参照 [Windows 计数器](https://learn.microsoft.com/windows/win32/memory/memory-performance-information)、[Electron 进程模型](https://www.electronjs.org/docs/latest/tutorial/process-model)和 [WebView2 进程组](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/process-model)。
 - 暂用整组私有工作集空闲 300 MiB、操作峰值 450 MiB、冷启至可搜索 4 秒作为复查线。任一指标重复超出、现有工具出现明显卡顿或安装补丁不可接受，先定位原因，再用相同负载验证 Tauri 2。对照差值按同一指标的 Electron 值减 Tauri 值计算。
 - 另记安装包与必要离线运行时总大小、磁盘占用、无缓存构建、改动宿主后的增量构建、仅修改页面的反馈时间。构建在同一开发环境比较，不混用云桌面运行指标。
+
+## OD-03　macOS arm64 试用构建
+
+2026-12-19，用户要求打包 macOS 版本供试用。仅复用现有 V0.0 源码与行为，新增打包脚本和测试入口；范围是 Apple 芯片本机试用，不含 Developer ID 签名、公证、Intel Mac 或发布渠道。
+
+- [x] 新增 [scripts/macos.mjs](../scripts/macos.mjs) 与 `npm run package:mac`：校验 `release/runtime/electron-v45.8.1-darwin-arm64.zip` 的 SHA-256 后调用 @electron/packager，并用 `ditto` 归档整个输出目录。
+- [x] 签名：ad-hoc（identity `-`），保留 hardened runtime，`optionsForFile` 提供 `allow-jit`、`allow-unsigned-executable-memory`、`disable-library-validation`；否则 Apple 芯片上的库校验会拒绝加载 ad-hoc 的 Electron Framework。`codesign --verify --deep --strict` 通过。
+- [x] 桌面回放：`OPSDESK_EXECUTABLE=.../OpsDesk.app/Contents/MacOS/OpsDesk node --test tests/desktop.e2e.mjs` 对 `.app` 与从 ZIP 解压的副本各通过一次。去掉继承的 `ELECTRON_RUN_AS_NODE` 后用 `open` 启动，进程保持存活。
+- [x] 交付件：`release/OpsDesk-0.0.0-darwin-arm64.zip`（约 115 MiB），SHA-256 `eac28754555bcc0606d6973cf2793dcb40e4b70154afdf4cc42ce338b9abba10`，已写 `.sha256`。解压后进入 `OpsDesk-darwin-arm64` 打开 `OpsDesk.app`。
+
+**未验收**　未做 Developer ID 签名和公证，未在 Intel Mac、其它 macOS 版本或经网络下载后的 Gatekeeper 首次打开流程上验证；仍需用户在本机试用界面与剪贴板。

@@ -6,6 +6,8 @@
 
 ## 试用
 
+**macOS arm64**　本机试用构建：解压 `release/OpsDesk-0.0.0-darwin-arm64.zip` 后打开 `OpsDesk-darwin-arm64/OpsDesk.app`，或直接打开 `release/OpsDesk-darwin-arm64/OpsDesk.app`。仅支持 Apple 芯片，已做 ad-hoc 签名但未公证。若从本仓库的受控终端启动且环境带有 `ELECTRON_RUN_AS_NODE`，用 `env -u ELECTRON_RUN_AS_NODE open release/OpsDesk-darwin-arm64/OpsDesk.app` 打开，否则 Electron 会按 Node 模式退出。
+
 **Windows x64**　当前提供未签名的便携原型。按现场软件准入流程核对[交付件摘要](tasks/todo.md)，完整解压 ZIP，进入 `OpsDesk-win32-x64` 运行 `OpsDesk.exe`。保留同目录的资源与运行库。使用端无需安装 Node.js 或 kubectl。Windows 云桌面实测仍待完成。
 
 **纸面演练**　只用以下虚构数据，无需连接集群或粘贴到终端。确认复制会覆盖系统剪贴板。
@@ -30,6 +32,13 @@ npm start
 | `npm run build` | TypeScript 检查并构建到 `dist/` |
 | `npm run test:e2e` | 构建并启动真实 Electron 窗口回放 A–D。测试替代原生确认框和剪贴板写入，不改动系统剪贴板 |
 | `npm run package:win` | 构建并生成 `release/OpsDesk-win32-x64/`。本次另将整个目录压成 ZIP，摘要对应本次归档 |
+| `npm run package:mac` | 在 macOS 上构建并生成 `release/OpsDesk-darwin-arm64/OpsDesk.app` 及 ZIP，摘要对应本次归档。ad-hoc 签名，未公证 |
+
+macOS 打包后可直接回放 `.app`：
+
+```sh
+OPSDESK_EXECUTABLE="$PWD/release/OpsDesk-darwin-arm64/OpsDesk.app/Contents/MacOS/OpsDesk" node --test tests/desktop.e2e.mjs
+```
 
 ## 方案与验收
 
