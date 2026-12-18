@@ -1,0 +1,36 @@
+{
+  "name": "ops-desk",
+  "productName": "OpsDesk",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "离线 Pod 排障手册",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "main": "dist/main.cjs",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build && node scripts/desktop.mjs",
+    "start": "npm run build && electron .",
+    "dev": "npm start",
+    "test": "node --test tests/*.test.ts",
+    "test:e2e": "npm run build && node --test tests/desktop.e2e.mjs",
+    "package:win": "npm run build && node scripts/windows.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "electron": "45.8.1",
+    "esbuild": "0.28.2",
+    "lucide-react": "1.94.0",
+    "playwright": "1.66.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.4"
+  }
+}
