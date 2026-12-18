@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "desktop/renderer/style.css"
+        ],
+        "createdAt": "2026-12-18T01:14:36.887Z",
+        "reason": "Codex 复核：.navrow.selected::before 仅标示侧栏中当前选中的手册导航按钮，符合原型参考图和 Library.tsx 的控件用途。"
+      }
+    ]
+  }
+}
