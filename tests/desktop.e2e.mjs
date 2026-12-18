@@ -4,7 +4,10 @@ import { join } from 'node:path'
 import { _electron as electron } from 'playwright'
 
 test('离线桌面 · 查找、核对、复制边界与手册 A–D', { timeout: 90_000 }, async t => {
-  const app = await electron.launch({ args: [process.env.OPSDESK_APP || '.'], timeout: 20_000 })
+  // OPSDESK_EXECUTABLE launches a packaged app binary; OPSDESK_APP loads an app.asar with the local Electron.
+  const app = await electron.launch(process.env.OPSDESK_EXECUTABLE
+    ? { executablePath: process.env.OPSDESK_EXECUTABLE, timeout: 20_000 }
+    : { args: [process.env.OPSDESK_APP || '.'], timeout: 20_000 })
   t.after(() => app.close())
   const page = await app.firstWindow()
   const errors = []

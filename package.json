@@ -17,7 +17,8 @@
     "dev": "npm start",
     "test": "node --test tests/*.test.ts",
     "test:e2e": "npm run build && node --test tests/desktop.e2e.mjs",
-    "package:win": "npm run build && node scripts/windows.mjs"
+    "package:win": "npm run build && node scripts/windows.mjs",
+    "package:mac": "npm run build && node scripts/macos.mjs"
   },
   "devDependencies": {
     "@electron/packager": "20.3.1",
