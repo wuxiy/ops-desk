@@ -3,7 +3,9 @@ import { createRoot } from 'react-dom/client'
 import { Check, ChevronRight, Copy, Info, RefreshCw, ShieldCheck, Terminal } from 'lucide-react'
 import { validContext, validNamespace, validPod } from '../../core/commands.ts'
 import type { Bridge, CopyResult, Preview, Target } from '../../core/commands.ts'
-import { handbook } from '../../content/pod.ts'
+import type { ContentSnapshot } from '../../core/content-store.ts'
+import { handbookContent } from '../../content/pod.ts'
+import type { Handbook } from '../../content/model.ts'
 import { Library } from './Library.tsx'
 import { Decision } from './Decision.tsx'
 import './style.css'
@@ -94,7 +96,7 @@ function Command({ ticket, context, namespace, pod }: Target & { ticket?: string
   </>
 }
 
-function Triage({ restart }: { restart: () => void }) {
+function Triage({ content, restart }: { content: Handbook; restart: () => void }) {
   const [target, setTarget] = useState(sample)
   const [actual, setActual] = useState('')
   const [ticket, setTicket] = useState<string>()
@@ -142,7 +144,7 @@ function Triage({ restart }: { restart: () => void }) {
   }
 
   return <article>
-    <h1>{handbook}<span className="read"><ShieldCheck />只读</span></h1>
+    <h1>{content.title}<span className="read"><ShieldCheck />只读</span></h1>
     <p className="lead">查看 Pod 阶段和原因，根据实际观察选择下一步。</p>
     <section className={'step ' + (ticket ? 'done' : 'verify')}>
       <span className={'number ' + (ticket ? 'checked' : 'active')}>{ticket ? <Check /> : 1}</span>
@@ -182,7 +184,7 @@ function Triage({ restart }: { restart: () => void }) {
         {valid && !selected && <Command key={namespace + '/' + pod} ticket={ticket} {...target} />}
       </>}
     </section>
-    {ticket && valid ? <Decision key={namespace + '/' + pod} target={target} copyHandoff={host.copyHandoff} restart={restart}
+    {ticket && valid ? <Decision key={namespace + '/' + pod} content={content} target={target} copyHandoff={host.copyHandoff} restart={restart}
       onChange={value => { void host.invalidate(); setSelected(value) }} />
       : <section className="step waiting"><span className="number">3</span><h2>结果判读</h2></section>}
   </article>
@@ -190,12 +192,63 @@ function Triage({ restart }: { restart: () => void }) {
 
 function App() {
   const [round, setRound] = useState(0)
+  const [contentReady, setContentReady] = useState(false)
+  const [contentSnapshot, setContentSnapshot] = useState<ContentSnapshot>({
+    handbook: handbookContent, revision: 0, source: 'builtin', canRollback: false,
+  })
+  const [updateMessage, setUpdateMessage] = useState('')
+  useEffect(() => {
+    host.getContent().then(snapshot => {
+      setContentSnapshot(snapshot)
+      setContentReady(true)
+    }).catch(() => {
+      setUpdateMessage('无法读取当前内容版本，继续使用内置手册。')
+      setContentReady(true)
+    })
+  }, [])
   function restart() {
     void host.invalidate()
     setRound(r => r + 1)
     document.querySelector('main')?.scrollTo(0, 0)
   }
-  return <Library restart={restart}><Triage key={round} restart={restart} /></Library>
+  async function importContent() {
+    setUpdateMessage('')
+    try {
+      const result = await host.importContentPackage()
+      if (!result.ok) {
+        setUpdateMessage(result.message)
+        return
+      }
+      const snapshot = await host.getContent()
+      setContentSnapshot(snapshot)
+      setUpdateMessage(`已激活内容修订号 ${snapshot.revision}。`)
+      restart()
+    } catch {
+      setUpdateMessage('内容更新失败，当前版本未改变。')
+    }
+  }
+  async function rollbackContent() {
+    setUpdateMessage('')
+    try {
+      const result = await host.rollbackContent()
+      if (!result.ok) {
+        setUpdateMessage(result.message)
+        return
+      }
+      const snapshot = await host.getContent()
+      setContentSnapshot(snapshot)
+      setUpdateMessage(`已回退到内容修订号 ${snapshot.revision}。`)
+      restart()
+    } catch {
+      setUpdateMessage('内容回退失败，当前版本未改变。')
+    }
+  }
+  if (!contentReady) return <main>正在读取可信手册…</main>
+  const libraryKey = `${contentSnapshot.source}:${contentSnapshot.revision}:${contentSnapshot.packageId ?? 'builtin'}`
+  return <Library key={libraryKey} content={contentSnapshot.handbook} canRollback={contentSnapshot.canRollback}
+    updateMessage={updateMessage} onImport={importContent} onRollback={rollbackContent} restart={restart}>
+    <Triage key={round} content={contentSnapshot.handbook} restart={restart} />
+  </Library>
 }
 
 // Prevent default page copy/cut, including selected documentation and code blocks.

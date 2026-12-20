@@ -4,6 +4,9 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { TriageSession } from '../../core/session.ts'
 import { buildHandoffText } from '../../core/handoff.ts'
+import { ContentStore } from '../../core/content-store.ts'
+import { trustedContentKeys } from '../../core/content-trust.ts'
+import { handbookContent } from '../../content/pod.ts'
 
 const origin = 'opsdesk://app/'
 const entry = origin + 'index.html'
@@ -16,7 +19,7 @@ const csp = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 's
 protocol.registerSchemesAsPrivileged([{ scheme: 'opsdesk', privileges: { standard: true, secure: true } }])
 app.setName('OpsDesk')
 
-function createWindow() {
+function createWindow(contentStore: ContentStore) {
   const isolated = session.fromPartition('opsdesk', { cache: false })
   isolated.setPermissionRequestHandler((_wc, _permission, reply) => reply(false))
   isolated.setPermissionCheckHandler(() => false)
@@ -89,7 +92,8 @@ function createWindow() {
       write: text => clipboard.writeText(text),
     }),
     copyHandoff: async (input: unknown) => {
-      const text = buildHandoffText(input)
+      const snapshot = await contentStore.current()
+      const text = buildHandoffText(input, snapshot.handbook)
       if (!text) return 'stale'
       const generation = handoffGeneration
       const { response } = await dialog.showMessageBox(win, {
@@ -105,6 +109,37 @@ function createWindow() {
       } catch {
         return 'error'
       }
+    },
+    getContent: () => contentStore.current(),
+    importContentPackage: async () => {
+      const selection = await dialog.showOpenDialog(win, {
+        title: '导入离线内容包',
+        properties: ['openFile'],
+        filters: [{ name: 'OpsDesk 内容包', extensions: ['json'] }],
+      })
+      if (selection.canceled || !selection.filePaths[0]) {
+        return { ok: false, code: 'cancelled', message: '已取消内容更新。' }
+      }
+      try {
+        const result = await contentStore.importPackage(await readFile(selection.filePaths[0]))
+        if (result.ok) resetFlow()
+        return result
+      } catch {
+        return { ok: false, code: 'read-failed', message: '无法读取内容包，当前版本未改变。' }
+      }
+    },
+    rollbackContent: async () => {
+      const current = await contentStore.current()
+      if (!current.canRollback) return { ok: false, code: 'no-rollback', message: '没有可回退的可信内容版本。' }
+      const { response } = await dialog.showMessageBox(win, {
+        type: 'question', title: 'OpsDesk', message: '确认回退内容版本？',
+        detail: `当前内容修订号：${current.revision}\n\n将恢复上一可信版本。`,
+        buttons: ['取消', '确认回退'], defaultId: 0, cancelId: 0, noLink: true,
+      })
+      if (response !== 1) return { ok: false, code: 'cancelled', message: '已取消内容回退。' }
+      const result = await contentStore.rollback()
+      if (result.ok) resetFlow()
+      return result
     },
   }
 
@@ -122,11 +157,15 @@ function createWindow() {
   void win.loadURL(entry)
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  const contentStore = new ContentStore(join(app.getPath('userData'), 'opsdesk-content'), handbookContent, {
+    appVersion: app.getVersion(), trustedKeys: trustedContentKeys,
+  })
+  await contentStore.load()
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([
     { label: 'OpsDesk', submenu: [{ role: 'quit' }] },
     { label: '编辑', submenu: [{ role: 'undo' }, { role: 'redo' }, { role: 'paste' }, { role: 'selectAll' }] },
   ]) : null)
-  createWindow()
+  createWindow(contentStore)
 })
 app.on('window-all-closed', () => app.quit())

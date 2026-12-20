@@ -47,6 +47,9 @@ nav h3, .empty { font-size: 1rem; color: #414a5c; margin: 1.3rem .75rem .45rem; 
 .navrow small { font-size: .78rem; font-weight: normal; color: #40577d; display: block; }
 footer { border-top: 1px solid var(--line); padding: 1rem; gap: .8rem; color: #444d5f; }
 footer small { margin-left: auto; font-size: .92rem; color: #616b7f; }
+.content-actions { display: flex; gap: .1rem; }
+.content-actions .link { font-size: .84rem; padding: .2rem .35rem; }
+footer small[role=status] { flex-basis: 100%; margin-left: 1.7rem; overflow-wrap: anywhere; }
 .workspace { display: flex; min-width: 0; flex: 1; flex-direction: column; }
 header { flex-shrink: 0; height: 3.08rem; border-bottom: 1px solid var(--line); padding: 0 .9rem 0 1.25rem; gap: .75rem; }
 header button, .reader-top button, .link { padding: .4rem .45rem; white-space: nowrap; }

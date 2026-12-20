@@ -1,4 +1,5 @@
 import { actions } from '../content/pod.ts'
+import type { ContentSnapshot, ContentStoreResult } from './content-store.ts'
 
 export type Target = { context: string; namespace: string; pod: string }
 export type Preview = { id: string; text: string }
@@ -18,6 +19,9 @@ export type Bridge = {
   invalidate: () => Promise<void>
   copyPreview: (id: string) => Promise<CopyResult>
   copyHandoff: (request: HandoffRequest) => Promise<CopyResult>
+  getContent: () => Promise<ContentSnapshot>
+  importContentPackage: () => Promise<ContentStoreResult>
+  rollbackContent: () => Promise<ContentStoreResult>
 }
 
 function actionCommand(id: string) {

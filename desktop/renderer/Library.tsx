@@ -1,22 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  Activity, BookOpen, Box, ChevronDown, ChevronRight, CloudOff, FileText, Layers,
+  Activity, BookOpen, Box, ChevronDown, ChevronRight, CloudOff, FileText, Info, Layers,
   Menu, RotateCcw, Search, Shield, Terminal, Users, X,
 } from 'lucide-react'
-import { handbook, search, topics, version } from '../../content/pod.ts'
+import { searchHandbooks } from '../../content/registry.ts'
+import type { Handbook } from '../../content/model.ts'
 import type { ReactNode } from 'react'
 
 const icons = [Users, Activity, Shield, Layers]
 const narrow = () => window.matchMedia('(max-width: 880px)').matches
 
-export function Library({ children, restart }: { children: ReactNode; restart: () => void }) {
+export function Library({ children, restart, content, canRollback, updateMessage, onImport, onRollback }: {
+  children: ReactNode; restart: () => void; content: Handbook; canRollback: boolean
+  updateMessage: string; onImport: () => void; onRollback: () => void
+}) {
   const [hidden, setHidden] = useState(narrow)
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState(true)
   const [chapter, setChapter] = useState(0)
   const input = useRef<HTMLInputElement>(null)
   const reader = useRef<HTMLDialogElement>(null)
-  const hits = search(query)
+  const topics = content.topics
+  const hits = searchHandbooks([content], query).map(hit => hit.topic)
   const searching = Boolean(query.trim())
   const closeNav = () => { if (narrow()) setHidden(true) }
 
@@ -75,28 +80,36 @@ export function Library({ children, restart }: { children: ReactNode; restart: (
         <h3>{searching ? '搜索结果' : '运维手册'}</h3>
         {hits.length > 0 ? <>
           {!searching && <button className="navrow group" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-            {expanded ? <ChevronDown /> : <ChevronRight />}<Box /> Kubernetes
+            {expanded ? <ChevronDown /> : <ChevronRight />}<Box /> {content.family}
           </button>}
           {(expanded || searching) && <button className={'navrow selected' + (searching ? ' match' : '')} onClick={openHandbook}>
-            <FileText /><span>{handbook}{searching && <small>Kubernetes · 只读 · {version}</small>}</span>
+            <FileText /><span>{content.title}{searching && <small>{content.family} · 只读 · {content.version}</small>}</span>
           </button>}
           <h3>{searching ? '匹配章节' : '手册索引'}</h3>
           {hits.map(topic => {
             const index = topics.indexOf(topic)
-            const Icon = icons[index]!
+            const Icon = icons[index] ?? Info
             return <button className="navrow" key={topic.title} onClick={() => openChapter(index)}>
               <Icon />{topic.title}
             </button>
           })}
         </> : <p role="status" className="empty">没有匹配的手册。可尝试搜索“驱逐”或 ImagePullBackOff。</p>}
       </nav>
-      <footer><CloudOff />离线模式<small>v0.0.0</small></footer>
+      <footer>
+        <CloudOff /><span>离线模式</span>
+        <div className="content-actions">
+          <button className="link" onClick={onImport}>内容更新</button>
+          <button className="link" onClick={onRollback} disabled={!canRollback}>回退</button>
+        </div>
+        <small>{content.version}</small>
+        {updateMessage && <small role="status">{updateMessage}</small>}
+      </footer>
     </aside>
     <div className="workspace">
       <header>
         <button aria-label="切换侧栏" aria-expanded={!hidden} onClick={() => setHidden(!hidden)}><Menu /></button>
         <i />
-        <span className="crumb"><span>Kubernetes&nbsp; / &nbsp;</span>{handbook}</span>
+        <span className="crumb"><span>{content.family}&nbsp; / &nbsp;</span>{content.title}</span>
         <button aria-label="阅读手册" title="阅读手册" onClick={() => openChapter(0)}><BookOpen /><span>阅读手册</span></button>
         <i />
         <button aria-label="重新开始" title="重新开始" onClick={() => { setQuery(''); restart() }}><RotateCcw /><span>重新开始</span></button>
@@ -105,11 +118,11 @@ export function Library({ children, restart }: { children: ReactNode; restart: (
     </div>
     <dialog ref={reader} aria-labelledby="read-title">
       <div className="reader-top">
-        <BookOpen /><strong id="read-title">{handbook}</strong>
+        <BookOpen /><strong id="read-title">{content.title}</strong>
         <button aria-label="关闭手册" onClick={() => reader.current?.close()}><X /></button>
       </div>
       <div className="reader-body">
-        <small>{version} · Bash / kubectl · 只读</small>
+        <small>{content.version} · Bash / kubectl · 只读</small>
         <div className="chapters">{topics.map((topic, index) =>
           <button key={topic.title} aria-pressed={chapter === index} onClick={() => setChapter(index)}>{topic.title}</button>)}
         </div>

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, CircleX, Info, TriangleAlert } from 'lucide-react'
-import { branches, handbookContent, version } from '../../content/pod.ts'
+import type { BranchOption, Handbook } from '../../content/model.ts'
 import type { CopyResult, HandoffRequest, Target } from '../../core/commands.ts'
 
 const symbols = [CircleX, CircleX, TriangleAlert, Info]
@@ -11,12 +11,14 @@ const handoffMessages: Record<CopyResult, string> = {
   error: '摘要复制失败，请重试。',
 }
 
-export function Decision({ target, onChange, restart, copyHandoff }: {
+export function Decision({ target, content, onChange, restart, copyHandoff }: {
   target: Target; onChange: (selected: boolean) => void; restart: () => void
+  content: Handbook
   copyHandoff: (request: HandoffRequest) => Promise<CopyResult>
 }) {
+  const { branches } = content
   const [branchId, setBranchId] = useState<string>()
-  const [option, setOption] = useState<(typeof branches)[number]['options'][number]>()
+  const [option, setOption] = useState<BranchOption>()
   const [time, setTime] = useState('')
   const [recordedAt, setRecordedAt] = useState<number>()
   const [handoffResult, setHandoffResult] = useState<CopyResult>()
@@ -28,8 +30,8 @@ export function Decision({ target, onChange, restart, copyHandoff }: {
     if (!branch || !option || recordedAt === undefined) return
     try {
       setHandoffResult(await copyHandoff({
-        handbookId: handbookContent.id,
-        handbookVersion: version,
+        handbookId: content.id,
+        handbookVersion: content.version,
         branchId: branch.id,
         optionId: option.id,
         target,
@@ -52,13 +54,13 @@ export function Decision({ target, onChange, restart, copyHandoff }: {
     <h2 tabIndex={-1} ref={heading}>结果判读</h2>
     {!branch ? <div className="choices">
       {branches.map((item, index) => {
-        const Icon = symbols[index]!
+        const Icon = symbols[index] ?? Info
         return <button className="row" key={item.label} onClick={() => {
           onChange(true)
           setBranchId(item.id)
           focus()
         }}>
-          <Icon className={['red','red','orange','blue'][index]} />
+          <Icon className={['red','red','orange','blue'][index] ?? 'blue'} />
           <span><strong>{item.label}</strong><em>{item.hint}</em></span>
           <ChevronRight />
         </button>
@@ -77,7 +79,7 @@ export function Decision({ target, onChange, restart, copyHandoff }: {
       }}><ChevronLeft />{option ? '重新选择证据' : '重新选择现象'}</button>
       {result ? <div className="summary" aria-live="polite">
         <h3>排障摘要</h3>
-        <div className="meta">{target.context} / {target.namespace} / {target.pod} · {time} 记录 · {version}</div>
+        <div className="meta">{target.context} / {target.namespace} / {target.pod} · {time} 记录 · {content.version}</div>
         <dl>
           <dt>人工观察</dt><dd>{result.fact}</dd>
           <dt>待核实</dt><dd>{result.missing}</dd>

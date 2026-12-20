@@ -8,5 +8,8 @@ const bridge: Bridge = {
   invalidate: () => ipcRenderer.invoke('opsdesk:invalidate'),
   copyPreview: id => ipcRenderer.invoke('opsdesk:copyPreview', id),
   copyHandoff: request => ipcRenderer.invoke('opsdesk:copyHandoff', request),
+  getContent: () => ipcRenderer.invoke('opsdesk:getContent'),
+  importContentPackage: () => ipcRenderer.invoke('opsdesk:importContentPackage'),
+  rollbackContent: () => ipcRenderer.invoke('opsdesk:rollbackContent'),
 }
 contextBridge.exposeInMainWorld('opsDesk', bridge)

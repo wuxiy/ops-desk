@@ -51,7 +51,7 @@ test('离线桌面 · 查找、核对、复制边界与手册 A–D', { timeout:
   assert.equal(await page.getByRole('heading', {level: 1}).count(), 1)
   assert.equal(await page.evaluate(() => typeof window.require), 'undefined')
   assert.deepEqual(await page.evaluate(() => Object.keys(window.opsDesk).sort()),
-    ['begin', 'confirmTarget', 'copyHandoff', 'copyPreview', 'invalidate', 'preview'])
+    ['begin', 'confirmTarget', 'copyHandoff', 'copyPreview', 'getContent', 'importContentPackage', 'invalidate', 'preview', 'rollbackContent'])
 
   await resize(1240, 800)
   await shot('start')

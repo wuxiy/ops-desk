@@ -1,6 +1,7 @@
 import { handbookContent } from '../content/pod.ts'
 import { isTarget } from './commands.ts'
 import type { HandoffRequest } from './commands.ts'
+import type { Handbook } from '../content/model.ts'
 
 const requestKeys = 'branchId,handbookId,handbookVersion,optionId,recordedAt,target'
 
@@ -19,15 +20,16 @@ function isHandoffRequest(input: unknown): input is HandoffRequest {
     new Date(value.recordedAt).getTime() === value.recordedAt
 }
 
-export function buildHandoffText(input: unknown): string | null {
+export function buildHandoffText(input: unknown, handbook: Handbook = handbookContent): string | null {
   if (!isHandoffRequest(input)) return null
-  const branch = handbookContent.branches.find(item => item.id === input.branchId)
+  if (input.handbookId !== handbook.id || input.handbookVersion !== handbook.version) return null
+  const branch = handbook.branches.find(item => item.id === input.branchId)
   const option = branch?.options.find(item => item.id === input.optionId)
   if (!branch || !option) return null
   const time = new Date(input.recordedAt).toLocaleString('zh-CN', { hour12: false })
   return [
     'OpsDesk 交接摘要',
-    `手册：${handbookContent.title}（${handbookContent.version}）`,
+    `手册：${handbook.title}（${handbook.version}）`,
     `记录时间：${time}`,
     `目标：${input.target.context} / ${input.target.namespace} / ${input.target.pod}`,
     `判读：${branch.label} · ${option.label}`,
