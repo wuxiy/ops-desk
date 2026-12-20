@@ -191,3 +191,15 @@ OPSDESK_APP="$PWD/release/OpsDesk-win32-x64/resources/app.asar" node --test test
 - 增加[交接摘要测试](../tests/handoff.test.ts)和桌面回放断言，覆盖允许字段、拒绝路径、取消和摘要复制。
 
 **本轮验证**　`npm test` 16/16 通过；`npm run typecheck` 通过；`npm run build` 通过。构建仍有既有的 `lucide-react` `use client` 打包提示。Electron 桌面回放仍受当前环境中二进制 `SIGABRT`、退出码 134 阻塞，未把原生确认框或系统剪贴板记为实测通过。
+
+### V0.3 实施记录 · 受控离线内容更新
+
+2026-12-20，完成离线内容包的签名校验、激活、回退和界面入口。当前版本只允许更新已审核的 `pod-triage` 手册，不允许借更新扩大命令能力。
+
+- 新增[内容包校验器](../core/content-update.ts)和[信任锚](../core/content-trust.ts)。包格式为 `opsdesk.content/v1`，要求 Ed25519 签名、可信 key ID、应用版本范围、递增修订号和固定字段。
+- 新增[内容快照存储](../core/content-store.ts)。按 `active.json`、`previous.json` 和临时文件做激活，导入失败不替换在用版本，损坏的 active 快照回退到上一可信版本，回退需要用户主动确认。
+- 主进程通过文件选择器导入包，侧栏提供“内容更新”和“回退”入口。激活或回退后重新读取可信手册并清除当前排查状态，避免新旧索引和正文混用。
+- 更新包禁止外链、HTML、MDX、外部图片、可执行链接、任意命令模板和过长文本。动作 ID、命令、参数、权限和观察点必须与内置审核版本完全一致。
+- 增加[内容包测试](../tests/content-update.test.ts)和[快照测试](../tests/content-store.test.ts)，覆盖签名篡改、未信任密钥、版本越界、重复修订、危险文本、动作变更、激活、损坏恢复和回退。
+
+**本轮验证**　`npm test` 22/22 通过；`npm run typecheck` 通过；`npm run build` 通过。构建仍有既有的 `lucide-react` `use client` 打包提示。Electron 桌面回放尚未恢复，当前环境二进制仍在创建窗口前以 `SIGABRT`、退出码 134 退出。内置公钥是代码中的信任锚，实际发布所用的签名私钥仍需由发布方在仓库外保管和替换配置。
