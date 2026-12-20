@@ -1,18 +1,44 @@
 import { useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, CircleX, Info, TriangleAlert } from 'lucide-react'
-import { branches, version } from '../../content/pod.ts'
-import type { Target } from '../../core/commands.ts'
+import { branches, handbookContent, version } from '../../content/pod.ts'
+import type { CopyResult, HandoffRequest, Target } from '../../core/commands.ts'
 
 const symbols = [CircleX, CircleX, TriangleAlert, Info]
+const handoffMessages: Record<CopyResult, string> = {
+  copied: '交接摘要已复制，请在获准位置复核。',
+  cancelled: '已取消摘要复制。',
+  stale: '摘要已失效，请重新选择证据。',
+  error: '摘要复制失败，请重试。',
+}
 
-export function Decision({ target, onChange, restart }: {
+export function Decision({ target, onChange, restart, copyHandoff }: {
   target: Target; onChange: (selected: boolean) => void; restart: () => void
+  copyHandoff: (request: HandoffRequest) => Promise<CopyResult>
 }) {
-  const [branch, setBranch] = useState<(typeof branches)[number]>()
-  const [option, setOption] = useState<NonNullable<typeof branch>['options'][number]>()
+  const [branchId, setBranchId] = useState<string>()
+  const [option, setOption] = useState<(typeof branches)[number]['options'][number]>()
   const [time, setTime] = useState('')
+  const [recordedAt, setRecordedAt] = useState<number>()
+  const [handoffResult, setHandoffResult] = useState<CopyResult>()
   const heading = useRef<HTMLHeadingElement>(null)
+  const branch = branches.find(item => item.id === branchId)
   const result = option?.result
+
+  async function copySummary() {
+    if (!branch || !option || recordedAt === undefined) return
+    try {
+      setHandoffResult(await copyHandoff({
+        handbookId: handbookContent.id,
+        handbookVersion: version,
+        branchId: branch.id,
+        optionId: option.id,
+        target,
+        recordedAt,
+      }))
+    } catch {
+      setHandoffResult('error')
+    }
+  }
 
   function focus() {
     requestAnimationFrame(() => {
@@ -29,7 +55,7 @@ export function Decision({ target, onChange, restart }: {
         const Icon = symbols[index]!
         return <button className="row" key={item.label} onClick={() => {
           onChange(true)
-          setBranch(item)
+          setBranchId(item.id)
           focus()
         }}>
           <Icon className={['red','red','orange','blue'][index]} />
@@ -39,8 +65,14 @@ export function Decision({ target, onChange, restart }: {
       })}
     </div> : <div className="branch">
       <button className="link back" onClick={() => {
-        if (option) setOption(undefined)
-        else { setBranch(undefined); onChange(false) }
+        if (option) {
+          setOption(undefined)
+          setHandoffResult(undefined)
+        } else {
+          setBranchId(undefined)
+          setHandoffResult(undefined)
+          onChange(false)
+        }
         focus()
       }}><ChevronLeft />{option ? '重新选择证据' : '重新选择现象'}</button>
       {result ? <div className="summary" aria-live="polite">
@@ -53,10 +85,16 @@ export function Decision({ target, onChange, restart }: {
         </dl>
         {branch.guide && <p>{branch.guide}</p>}
         {option.followUp && <button className="primary" onClick={() => {
-          setBranch(option.followUp)
+          setBranchId(option.followUp)
           setOption(undefined)
+          setRecordedAt(undefined)
+          setHandoffResult(undefined)
           focus()
         }}>继续核对驱逐证据<ChevronRight /></button>}
+        <button className={option.followUp ? 'link' : 'primary'} onClick={copySummary}>
+          {handoffResult === 'copied' ? '再次复制交接摘要' : '复制交接摘要'}
+        </button>
+        {handoffResult && <p className={'notice ' + handoffResult} role="status"><Info />{handoffMessages[handoffResult]}</p>}
         <button className={option.followUp ? 'link' : 'primary'} onClick={restart}>开始新排查</button>
       </div> : <>
         <h3>{branch.label}</h3>
@@ -64,7 +102,10 @@ export function Decision({ target, onChange, restart }: {
         <div className="choices">
           {branch.options.map(item => <button className="row" key={item.label} onClick={() => {
             setOption(item)
-            setTime(new Date().toLocaleString('zh-CN', { hour12: false }))
+            const timestamp = Date.now()
+            setRecordedAt(timestamp)
+            setTime(new Date(timestamp).toLocaleString('zh-CN', { hour12: false }))
+            setHandoffResult(undefined)
             focus()
           }}>
             <span><strong>{item.label}</strong><em>{item.hint}</em></span><ChevronRight />

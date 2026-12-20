@@ -1,15 +1,33 @@
+import { actions } from '../content/pod.ts'
+
 export type Target = { context: string; namespace: string; pod: string }
 export type Preview = { id: string; text: string }
 export type CopyResult = 'copied' | 'cancelled' | 'stale' | 'error'
+export type HandoffRequest = {
+  handbookId: string
+  handbookVersion: string
+  branchId: string
+  optionId: string
+  target: Target
+  recordedAt: number
+}
 export type Bridge = {
   begin: () => Promise<Preview>
   confirmTarget: (expected: string, observed: string) => Promise<string | null>
   preview: (session: string, target: Target) => Promise<Preview | null>
   invalidate: () => Promise<void>
   copyPreview: (id: string) => Promise<CopyResult>
+  copyHandoff: (request: HandoffRequest) => Promise<CopyResult>
 }
 
-export const checkCommand = 'kubectl config current-context'
+function actionCommand(id: string) {
+  const action = actions.find(item => item.id === id)
+  if (!action) throw new Error(`缺少手册动作：${id}`)
+  return action.command
+}
+
+export const checkCommand = actionCommand('kubectl.current-context')
+const podStatusTemplate = actionCommand('kubectl.pod-status')
 
 export function validContext(value: unknown): value is string {
   return typeof value === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/.test(value)
@@ -33,5 +51,8 @@ export function isTarget(input: unknown): input is Target {
 
 export function statusCommand(target: Target) {
   if (!isTarget(target)) throw new Error('无效的查询目标')
-  return `kubectl --context=${target.context} --namespace=${target.namespace} get pod ${target.pod} -o custom-columns=PHASE:.status.phase,REASON:.status.reason`
+  return podStatusTemplate
+    .replace('{context}', target.context)
+    .replace('{namespace}', target.namespace)
+    .replace('{pod}', target.pod)
 }

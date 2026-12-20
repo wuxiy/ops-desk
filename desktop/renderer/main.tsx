@@ -182,7 +182,7 @@ function Triage({ restart }: { restart: () => void }) {
         {valid && !selected && <Command key={namespace + '/' + pod} ticket={ticket} {...target} />}
       </>}
     </section>
-    {ticket && valid ? <Decision key={namespace + '/' + pod} target={target} restart={restart}
+    {ticket && valid ? <Decision key={namespace + '/' + pod} target={target} copyHandoff={host.copyHandoff} restart={restart}
       onChange={value => { void host.invalidate(); setSelected(value) }} />
       : <section className="step waiting"><span className="number">3</span><h2>结果判读</h2></section>}
   </article>

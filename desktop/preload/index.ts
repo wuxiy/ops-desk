@@ -7,5 +7,6 @@ const bridge: Bridge = {
   preview: (ticket, target) => ipcRenderer.invoke('opsdesk:preview', ticket, target),
   invalidate: () => ipcRenderer.invoke('opsdesk:invalidate'),
   copyPreview: id => ipcRenderer.invoke('opsdesk:copyPreview', id),
+  copyHandoff: request => ipcRenderer.invoke('opsdesk:copyHandoff', request),
 }
 contextBridge.exposeInMainWorld('opsDesk', bridge)

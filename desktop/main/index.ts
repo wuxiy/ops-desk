@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { TriageSession } from '../../core/session.ts'
+import { buildHandoffText } from '../../core/handoff.ts'
 
 const origin = 'opsdesk://app/'
 const entry = origin + 'index.html'
@@ -53,18 +54,26 @@ function createWindow() {
   })
   const wc = win.webContents
   const flow = new TriageSession(randomUUID)
+  let handoffGeneration = 0
   wc.setWindowOpenHandler(() => ({ action: 'deny' }))
   wc.on('will-navigate', event => event.preventDefault())
   wc.on('will-attach-webview', event => event.preventDefault())
-  wc.on('did-start-navigation', () => flow.reset())
-  wc.on('render-process-gone', () => flow.reset())
-  wc.on('destroyed', () => flow.reset())
+  const resetFlow = () => {
+    handoffGeneration += 1
+    flow.reset()
+  }
+  wc.on('did-start-navigation', resetFlow)
+  wc.on('render-process-gone', resetFlow)
+  wc.on('destroyed', resetFlow)
 
   const actions = {
     begin: () => flow.begin(),
     confirmTarget: (expected: unknown, observed: unknown) => flow.confirmTarget(expected, observed),
     preview: (ticket: unknown, target: unknown) => flow.preview(ticket, target),
-    invalidate: () => flow.invalidate(),
+    invalidate: () => {
+      handoffGeneration += 1
+      flow.invalidate()
+    },
     copyPreview: (id: unknown) => flow.copy(id, {
       confirm: async (text, target) => {
         const scope = target
@@ -79,6 +88,24 @@ function createWindow() {
       },
       write: text => clipboard.writeText(text),
     }),
+    copyHandoff: async (input: unknown) => {
+      const text = buildHandoffText(input)
+      if (!text) return 'stale'
+      const generation = handoffGeneration
+      const { response } = await dialog.showMessageBox(win, {
+        type: 'question', title: 'OpsDesk', message: '确认复制交接摘要？',
+        detail: text,
+        buttons: ['取消', '确认复制'], defaultId: 0, cancelId: 0, noLink: true,
+      })
+      if (response !== 1) return 'cancelled'
+      if (generation !== handoffGeneration) return 'stale'
+      try {
+        await clipboard.writeText(text)
+        return 'copied'
+      } catch {
+        return 'error'
+      }
+    },
   }
 
   for (const [name, action] of Object.entries(actions)) {
